@@ -6,7 +6,12 @@ const release = "2026-10-21T22:48:33.277000001Z";
 const releasePath = release.replaceAll(":", "-");
 const encoded = encodeURIComponent(release);
 const prefix = `geocsv/releases/${releasePath}/`;
-const payload = "#dataset: GeoCSV\n#created: " + release + "\nStation\nP0006\n";
+const payload = "# dataset: GeoCSV 2.0\n# schema: MERMAID GeoCSV v1.0.0-rc2\n"
+  + "# created: 2026-10-21T22:48:33.277000Z\n# delimiter: ,\n# lineterminator: \\n\n"
+  + "# field_unit: unitless,iso8601,iso8601,unitless,unitless,unitless,unitless,unitless,degrees_north,degrees_east,degrees_north,degrees_east,mbar,mbar,hertz,unitless,seconds,seconds\n"
+  + "# field_type: string,datetime,datetime,string,string,string,string,string,float,float,float,float,float,float,float,integer,float,float\n"
+  + "type,measured_time,derived_time,network,station,location,channel,data_quality,measured_latitude,measured_longitude,estimated_latitude,estimated_longitude,measured_pressure,estimated_pressure,sample_rate,sample_count,clock_offset,time_correction_applied\n"
+  + "waveform,,2026-10-21T00:00:00.000000Z,MH,P0006,40,MDH,Q,,,12,-150,10000,,2.5,4,,0\n";
 
 function setup() {
   const data = new Map([
@@ -170,15 +175,17 @@ test("landing and unrelated routes retain GitHub Pages origin", async () => {
 test("testing collection uses isolated objects, pointer and redirects", async () => {
   const state = setup();
   const testPrefix = `geocsv/testing/releases/${releasePath}/`;
+  const rc2 = payload.replace(",10000,", ",9000,");
   state.data.set("geocsv/testing/latest.json", JSON.stringify({ release_id: release, testing_only: true, manifest: `releases/${releasePath}/manifest.json` }));
   state.data.set(testPrefix + "manifest.json", JSON.stringify({ release_id: release, testing_only: true, files: [{ filename: "P0006.geocsv" }] }));
-  state.data.set(testPrefix + "P0006.geocsv", "testing payload");
+  state.data.set(testPrefix + "P0006.geocsv", rc2);
   assert.equal(releaseKey(`/geocsv/testing/releases/${releasePath}/P0006.geocsv`), testPrefix + "P0006.geocsv");
   const latest = await state.request("/geocsv/testing/latest.json");
   assert.equal((await latest.json()).testing_only, true);
   assert.equal(latest.headers.get("X-MERMAID-Testing"), "true");
   const payloadResponse = await state.request(`/geocsv/testing/releases/${releasePath}/P0006.geocsv`);
-  assert.equal(await payloadResponse.text(), "testing payload");
+  assert.equal(await payloadResponse.text(), rc2);
+  assert.match(payloadResponse.headers.get("Cache-Control"), /immutable.*no-transform/);
   assert.equal(payloadResponse.headers.get("X-MERMAID-Testing"), "true");
   const redirected = await state.request("/geocsv/testing/latest/P0006.geocsv");
   assert.equal(redirected.headers.get("X-MERMAID-Testing"), "true");
@@ -385,7 +392,7 @@ test("publication diffs and mapping CSV are exact immutable objects and listed",
   const state = setup();
   const files = {
     'P0006.mapping.csv': 'geocsv_line_number,mseed_filename(s)\n111,first.mseed,repeat.mseed\n',
-    'P0006.diff': '+100,Derivation:Recording:automaid-vtest,...\n',
+    'P0006.diff': '+100,waveform,,2026-10-21T00:00:00.000000Z,MH,P0006,40,MDH,Q,,,12,-150,10000,,2.5,4,,0\n',
     'comparison.json': '{"schema_version":1}\n',
     'REMOVED.diff': '-0,removed source row\n',
   };

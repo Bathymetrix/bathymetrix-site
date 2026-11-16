@@ -55,7 +55,7 @@
   <p>All hosted GeoCSV data are labeled <strong>testing only</strong>, including
     full-corpus download tests. A first production scientific release has not
     been authorized.</p>
-  <p>The full-corpus release candidate is available for testing. Cite the MH network using DOI
+  <p>Cite the MH network using DOI
     <a href="https://doi.org/10.7914/SN/MH">10.7914/SN/MH</a>.</p>
   <p>These initial workflow tests may be removed after verification; permanent
     availability of testing downloads is not promised.</p>
@@ -69,17 +69,18 @@
     requested again without relying on whichever release is latest.</p>
   <p>Snapshot creation, scientific validation and publication are maintained by
     the separate mermaid-publisher project. Testing downloads use the isolated
-    <code>/geocsv/testing/</code> collection. Testing latest serves full-corpus
-    schema <code>1.0.0-rc1</code> snapshot <code>2026-11-05T23:41:47.235000Z</code>,
-    readable by mermaid-geocsv 0.29.0 or newer. Older retained snapshots may
-    have incompatible headers. Release paths use hyphens in place of
-    creation-timestamp colons; literal identities remain unchanged in metadata.</p>
-  <p>For testing access, use:</p>
+    <code>/geocsv/testing/</code> collection. MERMAID GeoCSV uses the
+    <code>1.0.0-rc2</code> schema, which separates measured and derived values.
+    Use mermaid-geocsv 0.30.0 or newer to read it. Release paths replace timestamp
+    colons with hyphens and retain literal timestamps in metadata.</p>
+  <p>After a testing snapshot is activated, copy its release ID to pin a download:</p>
   <pre style="overflow-x: auto;"><code>from mermaid import geocsv
 
+release_id = input("Testing release ID: ")
 results = geocsv.fetch(
     "P0006",
     base_url="https://bathymetrix.com/geocsv/testing/",
+    release=release_id,
     output_dir="downloads",
 )
 tables = geocsv.read(results)</code></pre>
