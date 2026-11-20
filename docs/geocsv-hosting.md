@@ -40,7 +40,8 @@ remain bound to their original inputs and software.
 ## Routes and bytes
 
 The Worker accepts only GET/HEAD. It serves isolated collection-relative
-`latest.json`, `latest/` and `latest/<instrument>.geocsv` temporary 302 redirects, and
+`latest.json`, temporary 302 redirects at `latest`, `latest/` and
+`latest/<instrument>.geocsv`, and
 `releases/<component>/{manifest.json,validation.json,<instrument>.geocsv}`.
 Deployed bundle support adds the exact `MERMAID.geocsv.tar.gz` filename, served
 as `application/gzip` with an attachment filename and no HTTP content encoding.
@@ -56,6 +57,9 @@ latest pointer on every request; an absent pointer returns 404.
 Deployed and verified on 2026-11-04: GET/HEAD returned an uncached 302 to the
 selected testing directory, and following the redirect returned 200 with
 instrument files and the bundle. Production `latest/` remained 404.
+The slashless `latest` alias is implemented and tested locally; deployment is
+pending. Both spellings redirect directly to the selected release directory
+with `Cache-Control: no-store, max-age=0`.
 
 Only the two creation-timestamp time-separator colons become hyphens in paths.
 JSON release identities retain the original spelling and fractional digits.
@@ -101,7 +105,8 @@ behavior. Actual DNS inventories and account settings remain private.
 
 Before an authorized deployment, run Worker tests and review the external
 configuration, route and binding. After deployment verify static pass-through,
-GET/HEAD, testing flags, pointer isolation, immutable exact bytes and uncached
+GET/HEAD for both `latest` and `latest/`, testing flags, pointer isolation,
+immutable exact bytes and uncached
 misses using ordinary Python clients. Verify schema compatibility separately
 through public fetch/read APIs. A deployment does not authorize data upload.
 
