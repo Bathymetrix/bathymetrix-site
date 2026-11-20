@@ -372,6 +372,7 @@ test("release directories are plain pinned file trees without a latest pointer",
   assert.match(html, new RegExp(`href="${path}validation.json"`));
   assert.doesNotMatch(html, /MERMAID\.geocsv\.tar\.gz|<table|<details/);
   assert.equal(state.listings.length, 1);
+  assert.deepEqual(state.reads, [directory + "manifest.json"]);
   state.data.set(directory + "MERMAID.geocsv.tar.gz", "bundle");
   html = await (await state.request(path)).text();
   assert.match(html, new RegExp(`href="${path}MERMAID.geocsv.tar.gz"`));
@@ -387,6 +388,48 @@ test("release directories are plain pinned file trees without a latest pointer",
   assert.equal((await state.request(`/geocsv/releases/${releasePath}/`)).headers.get("X-MERMAID-Testing"), null);
   const bundle = await state.request(path + "MERMAID.geocsv.tar.gz");
   assert.equal(bundle.headers.get("X-MERMAID-Testing"), "true");
+});
+
+
+test("large release pages discover auxiliary links across listing pages without individual object checks", async () => {
+  const files = Array.from({ length: 600 }, (_, index) => ({ filename: `P${String(index).padStart(4, "0")}.geocsv` }));
+  const reports = files.slice(0, -1).flatMap(file => {
+    const id = file.filename.slice(0, -".geocsv".length);
+    return [`${id}.mapping.csv`, `${id}.diff`];
+  });
+  reports.push("REMOVED.mapping.csv", "REMOVED.diff", "comparison.json", "validation.json", "MERMAID.geocsv.tar.gz");
+  const expectedNames = [...files.map(file => file.filename), "manifest.json", ...reports];
+  const storedNames = [...expectedNames, "unexpected.json"];
+  const reads = [];
+  const listings = [];
+  const bucket = {
+    get: async key => {
+      reads.push(key);
+      assert.equal(key, prefix + "manifest.json");
+      return { text: async () => JSON.stringify({ release_id: release, testing_only: false, files }) };
+    },
+    head: async () => assert.fail("Archive pages must not check individual auxiliary objects"),
+    list: async options => {
+      listings.push(options);
+      assert.equal(options.prefix, prefix);
+      assert.equal(options.delimiter, "/");
+      const offset = Number(options.cursor || 0);
+      const end = offset + 1000;
+      return { objects: storedNames.slice(offset, end).map(name => ({ key: prefix + name })),
+        delimitedPrefixes: [prefix + "nested/"], truncated: end < storedNames.length,
+        ...(end < storedNames.length ? { cursor: String(end) } : {}) };
+    },
+  };
+  const path = `/geocsv/releases/${releasePath}/`;
+  const response = await handle(new Request(`https://bathymetrix.com${path}`), { GEOCSV: bucket }, {});
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "no-store, max-age=0");
+  const html = await response.text();
+  const links = [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]).filter(link => link.startsWith(path));
+  assert.deepEqual(links, expectedNames.sort().map(name => path + name));
+  assert.deepEqual(reads, [prefix + "manifest.json"]);
+  assert.equal(listings.length, 2);
+  assert.equal(listings[1].cursor, "1000");
 });
 
 

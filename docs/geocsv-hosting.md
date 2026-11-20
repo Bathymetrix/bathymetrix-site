@@ -81,6 +81,12 @@ only when the corresponding objects exist. Missing release manifests return
 JavaScript and respond `no-store`. The static preview cannot generate these
 Worker-owned pages.
 
+The checkout discovers report, validation and bundle links through each release's
+paginated R2 listing, without individual object HEAD requests. Instrument links
+remain manifest-defined. This reduces storage round trips for full-corpus pages;
+the optimization is tested locally and awaits deployment. No page-load timeout
+is added.
+
 Directory-tree, per-release page, bundle and auxiliary-report routes were
 deployed on 2026-11-03. Existing hosted snapshots have no automatic bundle or
 report backfill. Further deployments and uploads require explicit authorization. The publisher

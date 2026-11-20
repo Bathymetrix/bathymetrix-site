@@ -28,29 +28,22 @@ export async function archivePage(bucket, root, latest, validRelease, releaseCom
         || manifest.files.some(file => !/^[A-Za-z0-9][A-Za-z0-9._-]*\.geocsv$/.test(file.filename))) {
       throw new Error("Invalid archive manifest");
     }
-    const reportNames = ['comparison.json', ...manifest.files.flatMap(file => {
-      const id = file.filename.slice(0, -'.geocsv'.length);
-      return [`${id}.mapping.csv`, `${id}.diff`];
-    })];
-    const reports = [];
-    for (const name of reportNames) {
-      if (await bucket.head(`${directory}${name}`)) reports.push(name);
-    }
-    // Include diffs for instruments removed from the new manifest. Listing
-    // inventories stored objects; it does not interpret comparison evidence.
+    // Inventory auxiliary objects together, including reports for instruments
+    // removed from the manifest. Listing does not interpret comparison evidence.
+    const storedNames = new Set();
     let reportCursor;
     do {
       const page = await bucket.list({ prefix: directory, delimiter: "/",
         ...(reportCursor ? { cursor: reportCursor } : {}) });
       for (const object of page.objects || []) {
-        const name = object.key.slice(directory.length);
-        if (/^[A-Za-z0-9][A-Za-z0-9._-]*\.(diff|mapping\.csv)$/.test(name)
-            && !reports.includes(name)) reports.push(name);
+        storedNames.add(object.key.slice(directory.length));
       }
       reportCursor = page.truncated ? page.cursor : undefined;
     } while (reportCursor);
-    return { ...manifest, reports, validation: Boolean(await bucket.head(`${directory}validation.json`)),
-      bundle: Boolean(await bucket.head(`${directory}MERMAID.geocsv.tar.gz`)) };
+    const reports = [...storedNames].filter(name => name === "comparison.json"
+      || /^[A-Za-z0-9][A-Za-z0-9._-]*\.(diff|mapping\.csv)$/.test(name));
+    return { ...manifest, reports, validation: storedNames.has("validation.json"),
+      bundle: storedNames.has("MERMAID.geocsv.tar.gz") };
   }
   if (selectedComponent !== null) {
     const snapshot = await readSnapshot(`${prefix}${selectedComponent}/`);
