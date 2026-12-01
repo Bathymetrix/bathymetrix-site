@@ -8,6 +8,11 @@ gating, upload, latest activation and archive recording. Follow its
 The [payload schema](../../mermaid-geocsv/docs/format-spec.md) and scientific
 APIs belong to the consumer. Hosting never interprets or rewrites scientific data.
 
+For crossing rows, `derived_time` is the epoch of the position anchor used by
+Automaid. When the close-fix fallback applies, it equals the retained GPS fix
+time and can differ from the pressure-interpolated threshold-crossing time.
+See the [producer’s scientific source rules](../../automaid/docs/geocsv.md#scientific-source-rules).
+
 ## Current service
 
 The MERMAID GeoCSV workflow publishes schema `1.0.0-rc2` snapshots to the
