@@ -333,6 +333,30 @@ main {
 .card h2 {
   font-size: 1.3rem;
 }
+.talk-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.8rem 1.5rem;
+  margin-top: 3rem;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+.talk-feature h2 {
+  margin: 0;
+}
+.talk-feature time {
+  justify-self: end;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.talk-feature .inline-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .kicker {
   color: var(--accent);
   font-size: 1.3rem;
@@ -349,13 +373,15 @@ main {
   margin-bottom: 1.35rem;
 }
 .section-kicker-row .kicker {
-  margin-bottom: 0;
+  margin: 0;
 }
-.publication-section-heading {
-  margin-top: 3rem;
+.publication-section-heading,
+.visualizations,
+.talks {
+  margin-top: 4.5rem;
 }
-.visualizations {
-  margin-top: 3rem;
+.talks {
+  scroll-margin-top: 6rem;
 }
 .visualizations-intro {
   max-width: 62ch;
@@ -376,11 +402,17 @@ main {
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.visualization-video {
+.visualization-video,
+.talk-video {
   display: block;
   width: 100%;
+  background: var(--text);
+}
+.visualization-video {
   aspect-ratio: 16 / 9;
-  background: #0f172a;
+}
+.talk-video {
+  aspect-ratio: auto 16 / 9;
 }
 .visualization-card:first-child .visualization-video {
   aspect-ratio: 28 / 17;
@@ -388,7 +420,8 @@ main {
 .visualization-copy {
   padding: 1.25rem 1.4rem 0.5rem;
 }
-.visualization-copy h2 {
+.visualization-copy h2,
+.visualization-copy h3 {
   margin: 0 0 0.5rem;
   font-size: 1.25rem;
   line-height: 1.3;
@@ -702,6 +735,12 @@ textarea:focus {
   }
   .section-compact {
     padding-top: 0;
+  }
+  .talk-feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .talk-feature time {
+    grid-row: 1;
   }
   .hero-actions {
     flex-direction: column;
