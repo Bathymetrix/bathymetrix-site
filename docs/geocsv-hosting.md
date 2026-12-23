@@ -183,6 +183,33 @@ for all production latest endpoints. The recovery required no Worker
 deployment or changes to hosted data. GitHub Pages certificate renewal remains
 an operational dependency while it serves as the proxied website origin.
 
+## Hosting TODOs
+
+- [ ] Migrate the static website from GitHub Pages to Cloudflare Pages,
+  retaining GitHub as the source repository. Eliminate the GitHub Pages origin
+  certificate dependency while preserving public URLs, the GeoCSV Worker,
+  R2 snapshots, DNSSEC and mail/service routing. Verify both HTTPS hostnames
+  and the GeoCSV service before retiring the old origin.
+- [ ] Add independent, scheduled website health checks with Healthchecks.io
+  dead-man monitoring. Verify HTTPS availability and expected page content at
+  the apex and `www` hostnames, including the GeoCSV landing page. Monitor
+  certificate validity and approaching expiration, including the GitHub Pages
+  origin certificate while that origin remains in service.
+- [ ] Add a separate end-to-end GeoCSV host-to-consumer health check with
+  Healthchecks.io. Resolve the active testing snapshot through the public
+  latest pointer, verify the manifest and a representative immutable download
+  against its declared size and SHA-256, and fetch and parse the payload using
+  the supported consumer API. Check that production latest remains inactive
+  during the testing-only phase. Keep the check read-only and independent of
+  publication jobs.
+
+Run the checks from outside the monitored hosting infrastructure and send
+success heartbeats only after their respective checks pass. Configure alerts
+for failed checks and missed heartbeats, including scheduler or host failure.
+Keep Healthchecks.io ping URLs and operational configuration outside the
+repository, as with other private infrastructure configuration. All items
+above are planned work.
+
 ## Verification
 
 From the repository root:
