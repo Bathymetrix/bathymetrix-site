@@ -16,8 +16,8 @@ const payload = "# dataset: GeoCSV 2.0\n# schema: MERMAID GeoCSV v1.0.0-rc3\n"
 function setup() {
   const data = new Map([
     ["geocsv/latest.json", JSON.stringify({ release_id: release, testing_only: false, manifest: `releases/${releasePath}/manifest.json` })],
-    [prefix + "manifest.json", JSON.stringify({ release_id: release, testing_only: false, files: [{ filename: "P0006.geocsv" }] })],
-    [prefix + "P0006.geocsv", payload],
+    [prefix + "manifest.json", JSON.stringify({ release_id: release, testing_only: false, files: [{ filename: "P0006.csv" }] })],
+    [prefix + "P0006.csv", payload],
   ]);
   const reads = [];
   const listings = [];
@@ -62,17 +62,17 @@ test("timestamp validation preserves fractional spelling and calendar limits", (
 });
 
 test("hyphenated paths map directly to R2 keys; encoded and literal colons are rejected", () => {
-  assert.equal(releaseKey(`/geocsv/releases/${releasePath}/P0006.geocsv`), prefix + "P0006.geocsv");
-  assert.equal(releaseKey(`/geocsv/releases/${encoded}/P0006.geocsv`), null);
-  assert.equal(releaseKey(`/geocsv/releases/${encodeURIComponent(encoded)}/P0006.geocsv`), null);
-  assert.equal(releaseKey(`/geocsv/releases/${release}/P0006.geocsv`), null);
-  assert.equal(releaseKey("/geocsv/releases/%ZZ/P0006.geocsv"), null);
+  assert.equal(releaseKey(`/geocsv/releases/${releasePath}/P0006.csv`), prefix + "P0006.csv");
+  assert.equal(releaseKey(`/geocsv/releases/${encoded}/P0006.csv`), null);
+  assert.equal(releaseKey(`/geocsv/releases/${encodeURIComponent(encoded)}/P0006.csv`), null);
+  assert.equal(releaseKey(`/geocsv/releases/${release}/P0006.csv`), null);
+  assert.equal(releaseKey("/geocsv/releases/%ZZ/P0006.csv"), null);
   assert.equal(releaseKey(`/geocsv/releases/${releasePath}/%2Fsecret`), null);
 });
 
 test("stream immutable payload and cache successful bytes", async () => {
   const state = setup();
-  const path = `/geocsv/releases/${releasePath}/P0006.geocsv`;
+  const path = `/geocsv/releases/${releasePath}/P0006.csv`;
   const response = await state.request(path, { headers: { "Accept-Encoding": "identity" } });
   assert.equal(response.status, 200);
   assert.equal(await response.text(), payload);
@@ -88,12 +88,12 @@ test("stream immutable payload and cache successful bytes", async () => {
 
 test("no negative caching: publication after a 404 is immediately visible", async () => {
   const state = setup();
-  const path = `/geocsv/releases/${releasePath}/N0001.geocsv`;
+  const path = `/geocsv/releases/${releasePath}/N0001.csv`;
   const missing = await state.request(path);
   assert.equal(missing.status, 404);
   assert.match(missing.headers.get("Cache-Control"), /no-store/);
   assert.equal(state.entries.size, 0);
-  state.data.set(prefix + "N0001.geocsv", "new publication");
+  state.data.set(prefix + "N0001.csv", "new publication");
   assert.equal(await (await state.request(path)).text(), "new publication");
 });
 
@@ -110,11 +110,63 @@ test("latest pointer bypasses cache on every read", async () => {
 
 test("latest convenience URL is a temporary hyphenated release redirect", async () => {
   const state = setup();
-  const response = await state.request("/geocsv/latest/P0006.geocsv");
+  const response = await state.request("/geocsv/latest/P0006.csv");
   assert.equal(response.status, 302);
-  assert.equal(response.headers.get("Location"), `https://bathymetrix.com/geocsv/releases/${releasePath}/P0006.geocsv`);
+  assert.equal(response.headers.get("Location"), `https://bathymetrix.com/geocsv/releases/${releasePath}/P0006.csv`);
   assert.match(response.headers.get("Cache-Control"), /no-store/);
-  assert.equal((await state.request("/geocsv/latest/N0001.geocsv")).status, 404);
+  assert.equal((await state.request("/geocsv/latest/N0001.csv")).status, 404);
+});
+
+test("superseded testing inventories are omitted without blocking current CSV snapshots", async () => {
+  const state = setup();
+  const root = "/geocsv/testing/";
+  const current = "2026-12-22T16:35:42.347000Z";
+  const currentPath = current.replaceAll(":", "-");
+  const legacyDirectory = `${root}releases/${releasePath}/`;
+  const directory = `${root}releases/${currentPath}/`;
+  for (const [id, path, filename] of [[release, legacyDirectory, "P0006.geocsv"], [current, directory, "P0006.csv"]]) {
+    state.data.set(path.slice(1) + "manifest.json", JSON.stringify({
+      release_id: id, testing_only: true, files: [{ filename }],
+    }));
+    state.data.set(path.slice(1) + filename, payload);
+    state.data.set(path.slice(1) + "P0006.mapping.csv", "mapping");
+  }
+  // A dotted instrument ID can resemble a report filename.
+  const manifest = JSON.parse(state.data.get(directory.slice(1) + "manifest.json"));
+  manifest.files.push({ filename: "P0007.mapping.csv" });
+  state.data.set(directory.slice(1) + "manifest.json", JSON.stringify(manifest));
+  state.data.set(directory.slice(1) + "P0007.mapping.csv", payload);
+  state.data.set(root.slice(1) + "latest.json", JSON.stringify({
+    release_id: current, testing_only: true, manifest: `releases/${currentPath}/manifest.json`,
+  }));
+  const redirect = await state.request(root + "latest/P0006.csv");
+  assert.equal(redirect.status, 302);
+  assert.equal(redirect.headers.get("Location"), `https://bathymetrix.com${directory}P0006.csv`);
+  assert.match(redirect.headers.get("Cache-Control"), /no-store/);
+  assert.equal((await state.request(root + "latest/P0006.geocsv")).status, 404);
+  const response = await state.request(directory + "P0006.csv");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Content-Type"), "text/csv; charset=utf-8");
+  assert.equal(response.headers.get("X-MERMAID-Testing"), "true");
+  assert.equal(await response.text(), payload);
+  const head = await state.request(directory + "P0006.csv", { method: "HEAD" });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get("Content-Length"), String(Buffer.byteLength(payload)));
+  assert.equal(await head.text(), "");
+  assert.equal((await state.request(legacyDirectory + "P0006.geocsv")).status, 404);
+  assert.equal((await state.request(legacyDirectory)).status, 404);
+  const archive = await (await state.request(root)).text();
+  assert.ok(archive.includes(`href="${directory}P0006.csv"`));
+  assert.ok(!archive.includes(legacyDirectory));
+  const listing = await (await state.request(directory)).text();
+  assert.ok(listing.includes(`href="${directory}P0006.csv"`));
+  assert.ok(listing.includes(`href="${directory}P0006.mapping.csv"`));
+  assert.equal(listing.split(`href="${directory}P0007.mapping.csv"`).length, 2);
+  state.data.set(root.slice(1) + "latest.json", JSON.stringify({
+    release_id: release, testing_only: true, manifest: `releases/${releasePath}/manifest.json`,
+  }));
+  assert.equal((await state.request(root + "latest/P0006.geocsv")).status, 404);
+  assert.equal((await state.request(root + "latest/P0006.csv")).status, 404);
 });
 
 for (const latestPath of ["latest", "latest/"]) {
@@ -147,7 +199,7 @@ for (const latestPath of ["latest", "latest/"]) {
 
 test("HEAD has content metadata and no body; POST is rejected", async () => {
   const state = setup();
-  const response = await state.request(`/geocsv/releases/${releasePath}/P0006.geocsv`, { method: "HEAD" });
+  const response = await state.request(`/geocsv/releases/${releasePath}/P0006.csv`, { method: "HEAD" });
   assert.equal(response.headers.get("Content-Length"), String(Buffer.byteLength(payload)));
   assert.equal(await response.text(), "");
   assert.equal((await state.request("/geocsv/latest.json", { method: "POST" })).status, 405);
@@ -161,7 +213,7 @@ test("missing storage, malformed pointer and inconsistent manifest are not cache
   assert.equal((await state.request("/geocsv/latest.json")).status, 503);
   state.data.set("geocsv/latest.json", JSON.stringify({ release_id: release, testing_only: false, manifest: `releases/${releasePath}/manifest.json` }));
   state.data.set(prefix + "manifest.json", JSON.stringify({ release_id: "wrong", testing_only: false, files: [] }));
-  assert.equal((await state.request("/geocsv/latest/P0006.geocsv")).status, 503);
+  assert.equal((await state.request("/geocsv/latest/P0006.csv")).status, 503);
   assert.equal(state.entries.size, 0);
 });
 
@@ -179,22 +231,22 @@ test("testing collection uses isolated objects, pointer and redirects", async ()
   const testPrefix = `geocsv/testing/releases/${releasePath}/`;
   const rc3 = payload.replace(",10000,", ",9000,");
   state.data.set("geocsv/testing/latest.json", JSON.stringify({ release_id: release, testing_only: true, manifest: `releases/${releasePath}/manifest.json` }));
-  state.data.set(testPrefix + "manifest.json", JSON.stringify({ release_id: release, testing_only: true, files: [{ filename: "P0006.geocsv" }] }));
-  state.data.set(testPrefix + "P0006.geocsv", rc3);
-  assert.equal(releaseKey(`/geocsv/testing/releases/${releasePath}/P0006.geocsv`), testPrefix + "P0006.geocsv");
+  state.data.set(testPrefix + "manifest.json", JSON.stringify({ release_id: release, testing_only: true, files: [{ filename: "P0006.csv" }] }));
+  state.data.set(testPrefix + "P0006.csv", rc3);
+  assert.equal(releaseKey(`/geocsv/testing/releases/${releasePath}/P0006.csv`), testPrefix + "P0006.csv");
   const latest = await state.request("/geocsv/testing/latest.json");
   assert.equal((await latest.json()).testing_only, true);
   assert.equal(latest.headers.get("X-MERMAID-Testing"), "true");
-  const payloadResponse = await state.request(`/geocsv/testing/releases/${releasePath}/P0006.geocsv`);
+  const payloadResponse = await state.request(`/geocsv/testing/releases/${releasePath}/P0006.csv`);
   assert.equal(await payloadResponse.text(), rc3);
   assert.match(payloadResponse.headers.get("Cache-Control"), /immutable.*no-transform/);
   assert.equal(payloadResponse.headers.get("X-MERMAID-Testing"), "true");
-  const redirected = await state.request("/geocsv/testing/latest/P0006.geocsv");
+  const redirected = await state.request("/geocsv/testing/latest/P0006.csv");
   assert.equal(redirected.headers.get("X-MERMAID-Testing"), "true");
   assert.match(redirected.headers.get("Cache-Control"), /no-store/);
-  assert.equal(redirected.headers.get("Location"), `https://bathymetrix.com/geocsv/testing/releases/${releasePath}/P0006.geocsv`);
+  assert.equal(redirected.headers.get("Location"), `https://bathymetrix.com/geocsv/testing/releases/${releasePath}/P0006.csv`);
   assert.equal((await (await state.request("/geocsv/latest.json")).json()).testing_only, false);
-  assert.equal(await (await state.request(`/geocsv/releases/${releasePath}/P0006.geocsv`)).text(), payload);
+  assert.equal(await (await state.request(`/geocsv/releases/${releasePath}/P0006.csv`)).text(), payload);
 });
 
 test("testing pointer rejects production flags without consulting production objects", async () => {
@@ -202,12 +254,12 @@ test("testing pointer rejects production flags without consulting production obj
   assert.equal((await state.request("/geocsv/testing/latest.json")).status, 404);
   state.data.set("geocsv/testing/latest.json", state.data.get("geocsv/latest.json"));
   assert.equal((await state.request("/geocsv/testing/latest.json")).status, 503);
-  assert.equal((await state.request("/geocsv/testing/latest/P0006.geocsv")).status, 503);
+  assert.equal((await state.request("/geocsv/testing/latest/P0006.csv")).status, 503);
 });
 
 test("retired encoded paths cannot be served from an existing cache", async () => {
   const state = setup();
-  const path = `/geocsv/testing/releases/${encoded}/P0006.geocsv`;
+  const path = `/geocsv/testing/releases/${encoded}/P0006.csv`;
   state.entries.set(`https://bathymetrix.com${path}`, new Response("retired cached data"));
   const response = await state.request(path);
   assert.equal(response.status, 404);
@@ -221,7 +273,7 @@ test("latest rejects the retired encoded timestamp convention", async () => {
     release_id: release, testing_only: true, manifest: `releases/${encoded}/manifest.json`,
   }));
   assert.equal((await state.request("/geocsv/testing/latest.json")).status, 503);
-  assert.equal((await state.request("/geocsv/testing/latest/P0006.geocsv")).status, 503);
+  assert.equal((await state.request("/geocsv/testing/latest/P0006.csv")).status, 503);
   assert.equal(state.entries.size, 0);
 });
 
@@ -232,14 +284,14 @@ test("archive lists all hosted manifests newest first with exact timestamps and 
   for (const id of [release, newer]) {
     const directory = `geocsv/testing/releases/${id.replaceAll(":", "-")}/`;
     state.data.set(directory + "manifest.json", JSON.stringify({
-      release_id: id, testing_only: true, files: [{ filename: "P0006.geocsv" }, { filename: "P0045.geocsv" }],
+      release_id: id, testing_only: true, files: [{ filename: "P0006.csv" }, { filename: "P0045.csv" }],
     }));
     state.data.set(directory + "validation.json", "{}");
   }
   state.data.set("geocsv/testing/latest.json", JSON.stringify({
     release_id: newer, testing_only: true, manifest: `releases/${newerPath}/manifest.json`,
   }));
-  state.data.set("geocsv/testing/releases/incomplete/P0006.geocsv", "not yet manifested");
+  state.data.set("geocsv/testing/releases/incomplete/P0006.csv", "not yet manifested");
   const response = await state.request("/geocsv/testing/");
   const html = await response.text();
   assert.equal(response.status, 200);
@@ -251,7 +303,7 @@ test("archive lists all hosted manifests newest first with exact timestamps and 
   assert.match(html, /2026-10-21T22-48-33\.277000001Z/);
   assert.match(html, /Testing only/);
   assert.match(html, /\(latest\)/);
-  assert.match(html, new RegExp(`href="/geocsv/testing/releases/${newerPath}/P0045.geocsv"`));
+  assert.match(html, new RegExp(`href="/geocsv/testing/releases/${newerPath}/P0045.csv"`));
   assert.match(html, /validation\.json">validation\.json/);
   assert.doesNotMatch(html, /<table|<details/);
   assert.doesNotMatch(html, /incomplete/);
@@ -268,7 +320,7 @@ test("production archive stays separate and empty production is described accura
   let html = await response.text();
   assert.match(html, /Index of \/geocsv\/releases\//);
   assert.match(html, /<p>Production<\/p>/);
-  assert.match(html, new RegExp(`href="/geocsv/releases/${releasePath}/P0006.geocsv"`));
+  assert.match(html, new RegExp(`href="/geocsv/releases/${releasePath}/P0006.csv"`));
   assert.doesNotMatch(html, /validation\.json">Validation report/);
   state.data.delete(prefix + "manifest.json");
   state.data.delete("geocsv/latest.json");
@@ -295,9 +347,9 @@ test("archive refresh reflects additions and retirement without a latest pointer
   assert.match(await (await state.request("/geocsv/testing/")).text(), /No testing snapshots/);
   const directory = `geocsv/testing/releases/${releasePath}/`;
   state.data.set(directory + "manifest.json", JSON.stringify({
-    release_id: release, testing_only: true, files: [{ filename: "P0006.geocsv" }],
+    release_id: release, testing_only: true, files: [{ filename: "P0006.csv" }],
   }));
-  assert.match(await (await state.request("/geocsv/testing/")).text(), /P0006\.geocsv/);
+  assert.match(await (await state.request("/geocsv/testing/")).text(), /P0006\.csv/);
   state.data.delete(directory + "manifest.json");
   assert.match(await (await state.request("/geocsv/testing/")).text(), /No testing snapshots/);
 });
@@ -306,8 +358,8 @@ test("archive rejects inconsistent namespaces, identities and unsafe manifest li
   const state = setup();
   for (const invalid of [
     { testing_only: false }, { release_id: "wrong-directory" },
-    { files: [{ filename: '../escape.geocsv' }] },
-    { files: [{ filename: 'x\" onclick=\"alert(1).geocsv' }] },
+    { files: [{ filename: '../escape.csv' }] },
+    { files: [{ filename: 'x\" onclick=\"alert(1).csv' }] },
   ]) {
     state.data.set(`geocsv/testing/releases/${releasePath}/manifest.json`, JSON.stringify({
       release_id: release, testing_only: true, files: [], ...invalid,
@@ -358,7 +410,7 @@ test("release directories are plain pinned file trees without a latest pointer",
   const state = setup();
   const directory = `geocsv/testing/releases/${releasePath}/`;
   state.data.set(directory + "manifest.json", JSON.stringify({
-    release_id: release, testing_only: true, files: [{ filename: "P0006.geocsv" }],
+    release_id: release, testing_only: true, files: [{ filename: "P0006.csv" }],
   }));
   state.data.set(directory + "validation.json", "{}");
   const path = `/geocsv/testing/releases/${releasePath}/`;
@@ -367,7 +419,7 @@ test("release directories are plain pinned file trees without a latest pointer",
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("X-MERMAID-Testing"), "true");
   assert.match(response.headers.get("Cache-Control"), /no-store/);
-  assert.match(html, new RegExp(`href="${path}P0006.geocsv"`));
+  assert.match(html, new RegExp(`href="${path}P0006.csv"`));
   assert.match(html, new RegExp(`href="${path}manifest.json"`));
   assert.match(html, new RegExp(`href="${path}validation.json"`));
   assert.doesNotMatch(html, /MERMAID\.geocsv\.tar\.gz|<table|<details/);
@@ -392,9 +444,9 @@ test("release directories are plain pinned file trees without a latest pointer",
 
 
 test("large release pages discover auxiliary links across listing pages without individual object checks", async () => {
-  const files = Array.from({ length: 600 }, (_, index) => ({ filename: `P${String(index).padStart(4, "0")}.geocsv` }));
+  const files = Array.from({ length: 600 }, (_, index) => ({ filename: `P${String(index).padStart(4, "0")}.csv` }));
   const reports = files.slice(0, -1).flatMap(file => {
-    const id = file.filename.slice(0, -".geocsv".length);
+    const id = file.filename.slice(0, -".csv".length);
     return [`${id}.mapping.csv`, `${id}.diff`];
   });
   reports.push("REMOVED.mapping.csv", "REMOVED.diff", "comparison.json", "validation.json", "MERMAID.geocsv.tar.gz");

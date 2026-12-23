@@ -35,7 +35,7 @@ export function releaseKey(pathname) {
   const filename = match[3];
   if (!component.test(release)) return null;
   if (!component.test(filename)
-      || !(filename.endsWith(".geocsv") || filename.endsWith(".mapping.csv") || filename.endsWith(".diff") || ["manifest.json", "validation.json", "comparison.json", "MERMAID.geocsv.tar.gz"].includes(filename))) return null;
+      || !(filename.endsWith(".csv") || filename.endsWith(".diff") || ["manifest.json", "validation.json", "comparison.json", "MERMAID.geocsv.tar.gz"].includes(filename))) return null;
   return `geocsv/${match[1] || ""}releases/${release}/${filename}`;
 }
 
@@ -90,7 +90,7 @@ export async function handle(request, env, ctx, dependencies = {}) {
         headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": NO_CACHE, ...testingHeaders },
       });
     }
-    const latest = /^latest\/([A-Za-z0-9][A-Za-z0-9._-]*\.geocsv)$/.exec(url.pathname.slice(collectionRoot.length));
+    const latest = /^latest\/([A-Za-z0-9][A-Za-z0-9._-]*\.csv)$/.exec(url.pathname.slice(collectionRoot.length));
     if (latest) {
       const selected = await pointer(env.GEOCSV, collectionRoot);
       if (!selected) return message("No release published", 404);

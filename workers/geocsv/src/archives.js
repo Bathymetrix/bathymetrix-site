@@ -25,8 +25,12 @@ export async function archivePage(bucket, root, latest, validRelease, releaseCom
     if (!validRelease(manifest.release_id) || manifest.testing_only !== testing
         || directory !== `${prefix}${releaseComponent(manifest.release_id)}/`
         || !Array.isArray(manifest.files)
-        || manifest.files.some(file => !/^[A-Za-z0-9][A-Za-z0-9._-]*\.geocsv$/.test(file.filename))) {
+        || manifest.files.some(file => !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(file.filename))) {
       throw new Error("Invalid archive manifest");
+    }
+    if (manifest.files.some(file => !file.filename.endsWith(".csv"))) {
+      if (testing) return null; // Omit superseded testing inventories.
+      throw new Error("Invalid archive manifest filename");
     }
     // Inventory auxiliary objects together, including reports for instruments
     // removed from the manifest. Listing does not interpret comparison evidence.
@@ -40,8 +44,9 @@ export async function archivePage(bucket, root, latest, validRelease, releaseCom
       }
       reportCursor = page.truncated ? page.cursor : undefined;
     } while (reportCursor);
-    const reports = [...storedNames].filter(name => name === "comparison.json"
-      || /^[A-Za-z0-9][A-Za-z0-9._-]*\.(diff|mapping\.csv)$/.test(name));
+    const payloadNames = new Set(manifest.files.map(file => file.filename));
+    const reports = [...storedNames].filter(name => !payloadNames.has(name)
+      && (name === "comparison.json" || /^[A-Za-z0-9][A-Za-z0-9._-]*\.(diff|mapping\.csv)$/.test(name)));
     return { ...manifest, reports, validation: storedNames.has("validation.json"),
       bundle: storedNames.has("MERMAID.geocsv.tar.gz") };
   }

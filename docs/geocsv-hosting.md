@@ -15,10 +15,10 @@ See the [producer’s scientific source rules](../../automaid/docs/geocsv.md#sci
 
 ## Current service
 
-The next MERMAID GeoCSV testing snapshot uses schema `1.0.0-rc3`.
-The Worker serves exact frozen bytes, bundles and reports, including earlier
-testing snapshots. The rc3 processed rebuild is committed; rc3 publication
-requires fresh scientific validation and explicit authorization.
+The December 22, 2026 archived testing snapshot uses schema `1.0.0-rc3` and
+the superseded instrument filename convention. The current local implementation
+uses `.csv` instrument files. Deployment and the next testing snapshot require
+explicit authorization and fresh scientific validation.
 
 | Public service identifier | Value |
 | --- | --- |
@@ -45,10 +45,14 @@ remain bound to their original inputs and software.
 
 ## Routes and bytes
 
-The Worker accepts only GET/HEAD. It serves isolated collection-relative
-`latest.json`, temporary 302 redirects at `latest`, `latest/` and
-`latest/<instrument>.geocsv`, and
-`releases/<component>/{manifest.json,validation.json,<instrument>.geocsv}`.
+The Worker accepts only GET/HEAD. The publication contract provides isolated
+collection-relative `latest.json`, temporary 302 redirects at `latest`, `latest/`
+and `latest/<instrument>.csv`, and
+`releases/<component>/{manifest.json,validation.json,<instrument>.csv}`.
+The `.csv` contract is implemented locally and requires deployment and public
+verification before publication. Superseded testing payload filenames are
+outside the current contract. Their inventories are omitted from testing
+archive listings until separately authorized retirement.
 Deployed bundle support adds the exact `MERMAID.geocsv.tar.gz` filename, served
 as `application/gzip` with an attachment filename and no HTTP content encoding.
 Its stored gzip bytes retain the immutable/no-transform policy.
@@ -82,8 +86,9 @@ uncached 503. Deployed pages use a plain clickable directory tree,
 with exact release components and a latest marker. Each
 `releases/<component>/` URL opens its own file tree, independent of latest.
 Instrument links come from the manifest; validation and bundle links appear
-only when the corresponding objects exist. Missing release manifests return
-404. Listings do not parse schemas or establish acceptance. They use no browser
+only when the corresponding objects exist. Missing release manifests and
+superseded testing inventories return 404 from their directory pages.
+Listings do not parse payload schemas or establish acceptance. They use no browser
 JavaScript and respond `no-store`. The static preview cannot generate these
 Worker-owned pages.
 
