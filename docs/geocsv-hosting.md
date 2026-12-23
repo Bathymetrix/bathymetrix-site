@@ -15,10 +15,11 @@ See the [producer’s scientific source rules](../../automaid/docs/geocsv.md#sci
 
 ## Current service
 
-The December 22, 2026 archived testing snapshot uses schema `1.0.0-rc3` and
-the superseded instrument filename convention. The current local implementation
-uses `.csv` instrument files. Deployment and the next testing snapshot require
-explicit authorization and fresh scientific validation.
+The `.csv` publication contract was deployed and verified on 2026-12-23 using
+Worker revision `686f83dfb897d49a2cbfde8dd94e19a29ed4f4fd`. The current testing
+snapshot is `2026-12-23T04:37:49.804000Z`, using schema `1.0.0-rc3` and 103
+instrument CSV files. Its publication and scientific evidence are recorded in
+the [publisher evidence index](../../mermaid-publisher/docs/geocsv/evidence.md).
 
 | Public service identifier | Value |
 | --- | --- |
@@ -49,8 +50,8 @@ The Worker accepts only GET/HEAD. The publication contract provides isolated
 collection-relative `latest.json`, temporary 302 redirects at `latest`, `latest/`
 and `latest/<instrument>.csv`, and
 `releases/<component>/{manifest.json,validation.json,<instrument>.csv}`.
-The `.csv` contract is implemented locally and requires deployment and public
-verification before publication. Superseded testing payload filenames are
+The `.csv` contract was deployed and publicly verified before publication on
+2026-12-23. Superseded testing payload filenames are
 outside the current contract. Their inventories are omitted from testing
 archive listings until separately authorized retirement.
 Deployed bundle support adds the exact `MERMAID.geocsv.tar.gz` filename, served
@@ -67,8 +68,8 @@ latest pointer on every request; an absent pointer returns 404.
 Deployed and verified on 2026-11-04: GET/HEAD returned an uncached 302 to the
 selected testing directory, and following the redirect returned 200 with
 instrument files and the bundle. Production `latest/` remained 404.
-The slashless `latest` alias is implemented and tested locally; deployment is
-pending. Both spellings redirect directly to the selected release directory
+The slashless `latest` alias was deployed and verified on 2026-12-23. Both
+spellings redirect directly to the selected release directory
 with `Cache-Control: no-store, max-age=0`.
 
 Only the two creation-timestamp time-separator colons become hyphens in paths.
@@ -92,11 +93,10 @@ Listings do not parse payload schemas or establish acceptance. They use no brows
 JavaScript and respond `no-store`. The static preview cannot generate these
 Worker-owned pages.
 
-The checkout discovers report, validation and bundle links through each release's
+The deployed Worker discovers report, validation and bundle links through each release's
 paginated R2 listing, without individual object HEAD requests. Instrument links
 remain manifest-defined. This reduces storage round trips for full-corpus pages;
-the optimization is tested locally and awaits deployment. No page-load timeout
-is added.
+the optimization was deployed with the `.csv` contract on 2026-12-23.
 
 Directory-tree, per-release page, bundle and auxiliary-report routes were
 deployed on 2026-11-03. Existing hosted snapshots have no automatic bundle or
@@ -151,6 +151,11 @@ Wrangler's strict conflict check. Both commands require the directory variable
 and disable automatic project reconfiguration. They do not publish snapshots
 or activate a data pointer. Keep configuration-bearing deployment logs private
 and outside repository files; do not paste their values into public evidence.
+
+Worker deployment also requires an authenticated Wrangler session. When its
+Cloudflare OAuth login has expired, use `wrangler login` and approve the
+authorization in the browser before retrying deployment. Routine snapshot
+uploads use the publisher's separately configured R2 SDK credentials.
 
 ### Recovery
 
