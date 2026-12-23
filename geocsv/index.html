@@ -69,11 +69,13 @@
     requested again without relying on whichever release is latest.</p>
   <p>Snapshot creation, scientific validation and publication are maintained by
     the separate mermaid-publisher project. Testing downloads use the isolated
-    <code>/geocsv/testing/</code> collection. MERMAID GeoCSV uses the
-    <code>1.0.0-rc2</code> schema, which separates measured and derived values.
-    Use mermaid-geocsv 0.30.0 or newer to read it. Release paths replace timestamp
+    <code>/geocsv/testing/</code> collection. New snapshots use the
+    <code>1.0.0-rc3</code> schema, which separates measured and derived values
+    and retains source filenames, GPS dilution of precision, and clock offsets.
+    Use mermaid-geocsv 0.31.0 or newer for rc3. Earlier testing snapshots
+    remain available under their original release paths and schema. Release paths replace timestamp
     colons with hyphens and retain literal timestamps in metadata.</p>
-  <p>After a testing snapshot is activated, copy its release ID to pin a download:</p>
+  <p>After an rc3 testing snapshot is activated, copy its release ID to pin a download:</p>
   <pre style="overflow-x: auto;"><code>from mermaid import geocsv
 
 release_id = input("Testing release ID: ")

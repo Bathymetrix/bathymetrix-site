@@ -15,9 +15,10 @@ See the [producer’s scientific source rules](../../automaid/docs/geocsv.md#sci
 
 ## Current service
 
-The MERMAID GeoCSV workflow publishes schema `1.0.0-rc2` snapshots to the
-testing collection. The Worker serves exact frozen bytes, bundles and reports.
-Full-corpus testing awaits the processed rebuild and scientific validation.
+The next MERMAID GeoCSV testing snapshot uses schema `1.0.0-rc3`.
+The Worker serves exact frozen bytes, bundles and reports, including earlier
+testing snapshots. The rc3 processed rebuild is committed; rc3 publication
+requires fresh scientific validation and explicit authorization.
 
 | Public service identifier | Value |
 | --- | --- |
@@ -188,6 +189,6 @@ website page is outside this implementation scope.
 
 ## Payload
 
-Automaid declares `schema: MERMAID GeoCSV v1.0.0-rc2`. Consumer 0.30.0
-reads the payload and publisher 0.9.0 validates it before activation. The
-Worker suite verifies exact rc2 payload bytes and testing-collection isolation.
+Automaid declares `schema: MERMAID GeoCSV v1.0.0-rc3`. Consumer 0.31.0
+reads the payload and publisher 0.10.0 validates it before activation. The
+Worker suite verifies exact rc3 payload bytes and testing-collection isolation.
