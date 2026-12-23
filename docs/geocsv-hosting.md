@@ -157,6 +157,32 @@ website, redirects and mail after resolver caches expire. Do not restore an
 incompatible DS record. Data rollback changes only a separately authorized latest
 pointer after verification; immutable snapshots are never rewritten.
 
+### Origin TLS recovery (2026-12-23)
+
+Cloudflare returned HTTP 526 for the static apex and `www` website because
+the GitHub Pages origin certificate had expired on 2026-12-21 at 03:30 UTC.
+Direct TLS verification failed for both hostnames across all four GitHub Pages
+IPv4 origins. GitHub Pages showed a certificate request error. The GeoCSV
+testing Worker continued operating through Cloudflare.
+
+Recovery temporarily set the website DNS records to DNS-only, verified domain
+ownership in GitHub, and removed and re-added the Pages custom domain to
+restart certificate provisioning. The new certificate covered both hostnames
+and was valid through 2027-03-23. DNS-only routing temporarily bypassed the
+GeoCSV Worker. After direct origin TLS checks passed, website
+proxying was restored and HTTPS enforcement was enabled in GitHub Pages.
+Cloudflare remained in Full (strict) mode and DNSSEC remained enabled.
+The specific cause of the original certificate request failure was not
+established independently of the combined recovery steps.
+
+Post-recovery checks through Cloudflare verified the rc3 static landing page
+at both HTTPS hostnames, testing listings and latest redirects, the testing
+pointer for `2026-12-22T16:35:42.347000Z`, a manifest-pinned GeoCSV download
+against its SHA-256 and size, the immutable bundle response, and HTTP 404
+for all production latest endpoints. The recovery required no Worker
+deployment or changes to hosted data. GitHub Pages certificate renewal remains
+an operational dependency while it serves as the proxied website origin.
+
 ## Verification
 
 From the repository root:
